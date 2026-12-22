@@ -8,7 +8,7 @@ class ImportGraphState(TypedDict):
 
     #输入文件和输出文件夹
     local_file_path:str # 输入的文件地址 str
-    local_dir_path:str # 输出的文件的文件夹地址
+    local_dir:str # 输出的文件的文件夹地址
 
     # 标记文件类型
     is_md_read_enabled:bool #是不是md
