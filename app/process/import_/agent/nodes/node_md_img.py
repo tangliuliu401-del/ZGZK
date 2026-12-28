@@ -20,12 +20,12 @@ if __name__ == "__main__":
     from app.shared.utils.path_util import PROJECT_ROOT
     logger.info(f"本地测试 - 项目根目录：{PROJECT_ROOT}")
 
-    test_md_name = os.path.join(r"output\hak180使用说明书", "hak180使用说明书.md")
+    test_md_name = os.path.join("output", "hak180产品安全手册", "hak180产品安全手册.md")
     test_md_path = os.path.join(PROJECT_ROOT, test_md_name)
 
     if not os.path.exists(test_md_path):
         logger.error(f"本地测试 - 测试文件不存在：{test_md_path}")
-        logger.info("请检查文件路径，或手动将测试MD文件放入项目根目录的output目录下")
+        logger.info("请先运行 node_pdf_to_md.py，确认安全手册已成功解析为 Markdown。")
     else:
         test_state = {
             "md_path": test_md_path,

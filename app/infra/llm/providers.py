@@ -4,11 +4,11 @@ from app.infra.config.providers import infra_config
 class LLMProvider():
 
     # 大语言模型
-    def chat(self,model:str|None=None,json_model:bool = False):
-        return get_llm_client(model=model,json_mode=json_model)
+    def chat(self,model:str|None=None,json_mode:bool = False):
+        return get_llm_client(model=model,json_mode=json_mode)
     # 视觉模型
     def vision_chat(self,model:str|None=None):
         if not model:
-            model = infra_config.lm_config.lv_model
+            model = infra_config.llm.lv_model
         return get_llm_client(model=model,json_mode=False)
 llm_provider = LLMProvider()

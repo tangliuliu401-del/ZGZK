@@ -21,8 +21,8 @@ def validates_pdf_paths(state: ImportGraphState)->tuple[Path,Path]:
     pdf_path_obj:Path = Path(pdf_path)
     local_dir_obj:Path = Path(local_dir)
     if not pdf_path_obj.is_file():
-        logger.error(f"pdf_path路径地址为：{pdf_path},但是检测没有真是对应到文件，业务无法继续，提前终止！")
-        raise FileNotFoundError(f"pdf_path路径地址为：{pdf_path},但是检测没有真是对应到文件，业务无法继续，提前终止！")
+        logger.error(f"pdf_path路径地址为：{pdf_path},但是检测没有真实对应到文件，业务无法继续，提前终止！")
+        raise FileNotFoundError(f"pdf_path路径地址为：{pdf_path},但是检测没有真实对应到文件，业务无法继续，提前终止！")
     if not local_dir_obj.is_dir():
         logger.warning(f"local_dir路径地址为：{local_dir},但是没有具体的文件夹，直接创建对应的文件夹，业务继续进行")
         local_dir_obj.mkdir(parents=True,exist_ok=True)
@@ -38,8 +38,7 @@ def apply_mineru_get_upload_url(pdf_file_name:str)->tuple[str,str]:
         "files":[
             {"name":pdf_file_name}
         ],
-        "model_version":MINERU_MODEL_VERSION,
-        "extra_formats":["html"]
+        "model_version":MINERU_MODEL_VERSION
     }
     url = f"{infra_config.mineru.base_url}/file-urls/batch"
     response = requests.post(
@@ -113,8 +112,9 @@ def poll_mineru_zip_url(batch_id:str)->str:
             return full_zip_url
         elif state == "failed":
             # 解析失败了
-            logger.error(f"文件解析失败，业务无法继续，提前终止")
-            raise RuntimeError(f"文件解析失败，业务无法继续，提前终止")
+            err_msg = result.get("err_msg", "未知原因")
+            logger.error(f"文件解析失败，原因：{err_msg}，业务无法继续，提前终止")
+            raise RuntimeError(f"文件解析失败，原因：{err_msg}，业务无法继续，提前终止")
         else:
             # 正在解析中
             logger.info(f"文件正在解析中，当前状态为{state},稍后重试")
@@ -136,11 +136,10 @@ def download_and_extract_md(zip_file_url:str,local_dir_obj:Path,stem:str)->str:
     # 参数1 要解压的文件Path对象或者字符串对象
     # 参数2 要解压到哪个文件夹地址
     shutil.unpack_archive(zip_file_obj,zip_file_dir)
-    zip_file_dir.rglob("*.md")
-    md_list:list[Path] = list(zip_file_dir.glob("*.md"))
+    md_list:list[Path] = list(zip_file_dir.rglob("*.md"))
     if not md_list:
-        logger.error(f"已经将文件解压到了{local_dir_obj}文件夹，但是内部没有md文件，业务无法继续，提前终止")
-        raise RuntimeError(f"已经将文件解压到了{local_dir_obj}文件夹，但是内部没有md文件，业务无法继续，提前终止")
+        logger.error(f"已经将文件解压到了{zip_file_dir}文件夹，但是内部没有md文件，业务无法继续，提前终止")
+        raise RuntimeError(f"已经将文件解压到了{zip_file_dir}文件夹，但是内部没有md文件，业务无法继续，提前终止")
     for md_file in md_list:
         if md_file.stem == stem:
             logger.info(f"解压后直接存在原文件名{md_file.name}对应的md文件，无需重命名，直接返回即可")
@@ -169,5 +168,6 @@ def parse_pdf_to_markdown(state: ImportGraphState) -> ImportGraphState:
     full_zip_url:str = poll_mineru_zip_url(batch_id)
     md_path:str = download_and_extract_md(full_zip_url,local_dir_obj,pdf_path_obj.stem)
     state['md_path'] = md_path
+    state['md_content'] = Path(md_path).read_text(encoding="utf-8")
 
     return state

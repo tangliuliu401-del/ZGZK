@@ -29,13 +29,13 @@ import_builder.set_entry_point("node_entry")
 def after_node_entry(state:ImportGraphState)->str:
     if state.get("is_md_read_enabled"):
         # 日志
-        logger.info(f"传入的文件是md格式,md_path:{state.get('md_path')},后续跳转到note_md_img节点！")
+        logger.info(f"传入的文件是md格式,md_path:{state.get('md_path')},后续跳转到node_md_img节点！")
         return "node_md_img"
     elif state.get("is_pdf_read_enabled"):
-        logger.info(f"传入的文件是pdf格式,pdf_path:{state.get('pdf_path')},后续跳转到note_pdf_img节点！")
+        logger.info(f"传入的文件是pdf格式,pdf_path:{state.get('pdf_path')},后续跳转到node_pdf_to_md节点！")
         return "node_pdf_to_md"
     else:
-        logger.warning(f"当前项目只支持pdf和md格式,loca_file_path:{state.get('local_file_path')},后续跳转到END节点！")
+        logger.warning(f"当前项目只支持pdf和md格式,local_file_path:{state.get('local_file_path')},后续跳转到END节点！")
         return END
 
 import_builder.add_conditional_edges("node_entry", after_node_entry,{

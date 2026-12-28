@@ -2,7 +2,6 @@ from pathlib import Path
 
 from app.process.import_.agent.state import ImportGraphState
 from app.shared.runtime.logger import  logger
-import os
 
 
 def resolve_input_file(state: ImportGraphState) -> ImportGraphState:
