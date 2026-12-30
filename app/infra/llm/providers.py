@@ -1,3 +1,4 @@
+from app.shared.model import generate_embeddings
 from app.shared.model.lm_utils import get_llm_client
 from app.infra.config.providers import infra_config
 
@@ -11,4 +12,6 @@ class LLMProvider():
         if not model:
             model = infra_config.llm.lv_model
         return get_llm_client(model=model,json_mode=False)
+    def generate_infra_embeddings(self,texts:list[str])->dict[str,list]:
+        return generate_embeddings(texts)
 llm_provider = LLMProvider()

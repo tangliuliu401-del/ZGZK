@@ -1,5 +1,7 @@
+import json
+
 from app.process.import_.agent.state import ImportGraphState
-from app.rag.import_.config import CHUNK_SIZE, CHUNK_OVERLAP
+from app.rag.import_.config import CHUNK_SIZE, CHUNK_OVERLAP, CHUNK_MIN, CHUNK_MAX_SIZE
 from app.shared.runtime.logger import logger
 from pathlib import Path
 from typing import Any
@@ -27,8 +29,9 @@ def validates_and_get_data(state:ImportGraphState) -> tuple[str,str,Path]:
         state['md_content'] = md_content
     if not file_title:
         file_title = md_path_obj.stem
+        state['file_title'] = file_title
         logger.warning(f"file_title为空,给与默认值:{file_title},业务继续!")
-    return md_content,file_title,md_path
+    return md_content,file_title,md_path_obj
 
 def document_split_by_title(md_content:str)->list[dict[str,Any]]:
     chunks_title:list[dict[str,Any]] = []
@@ -46,7 +49,7 @@ def document_split_by_title(md_content:str)->list[dict[str,Any]]:
             continue
         logger.debug(f"当前行为有内容的正常行，正常进行处理")
 
-        if line.startswith("```") or line.startswith("```"):
+        if line.startswith("```") or line.startswith("~~~"):
             current_title_lines.append(line)
             is_code = not is_code
             continue
@@ -73,6 +76,11 @@ def document_split_by_title(md_content:str)->list[dict[str,Any]]:
             "content": "\n".join(current_title_lines)
         }
         )
+    if not chunks_title and current_title_lines:
+        chunks_title.append({
+            "title": "default",
+            "content": "\n".join(current_title_lines)
+        })
     logger.info(f"将文档切割了{len(chunks_title)}块")
     return chunks_title
 
@@ -104,7 +112,7 @@ def _content_split(chunk:dict[str,Any]) -> list[dict[str,Any]]:
     chunk_list:list[str] = text_splitter.split_text(content)
     for index,chunk_content in enumerate(chunk_list,start=1):
         sub_chunk = {
-            "paraent_title":title,
+            "parent_title":title,
             "title":f"{title}_{index}",
             "part":index,
             "content":pre_fix+chunk_content,
@@ -113,14 +121,48 @@ def _content_split(chunk:dict[str,Any]) -> list[dict[str,Any]]:
     logger.info(f"已经完成{title}的内容切割，切割数量为：{len(current_title_chunks)}")
     return current_title_chunks
 def _content_merge(final_chunks:list[dict[str,Any]]) -> list[dict[str,Any]]:
-    pass
-
-
-
-
-
-
+    chunks:list[dict[str,Any]] = []
+    base_chunk:dict[str,Any] = None
+    logger.info(f"合并前的数据长度：{len(final_chunks)}")
+    for next_chunk in final_chunks:
+        if not base_chunk:
+            base_chunk = next_chunk
+            continue
+        if len(base_chunk.get("content"))<CHUNK_MIN:
+            if base_chunk.get("parent_title") and base_chunk.get("parent_title")==next_chunk.get("parent_title"):
+                if (len(base_chunk.get("content"))+len(next_chunk.get("content")))<=CHUNK_MAX_SIZE:
+                    base_chunk["content"] = base_chunk.get("content") + "\n" + next_chunk.get("content")
+                else:
+                    chunks.append(base_chunk)
+                    base_chunk = next_chunk
+            else:
+                chunks.append(base_chunk)
+                base_chunk = next_chunk
+        else:
+            chunks.append(base_chunk)
+            base_chunk = next_chunk
+    if base_chunk:
+        chunks.append(base_chunk)
+    logger.info(f"合并后的数据长度：{len(chunks)}")
+    return chunks
+def append_chunk_meta_data(chunks:list[dict[str,Any]],file_title:str):
+    for chunk in chunks:
+        chunk['file_title'] = file_title
+        if "part" not in chunk:
+            chunk['part'] = 1
+        if "parent_title" not in chunk:
+            chunk['parent_title'] = chunk["title"]
+    logger.info(f"完成所有chunk的元数据补充")
+def backup_chunks_json(chunks,md_path_obj:Path):
+    chunks_json_obj:Path = md_path_obj.parent / "chunks.json"
+    chunks_json_obj.write_text(data=json.dumps(chunks,indent=4,ensure_ascii=False),encoding='utf-8')
+    logger.info(f"已经完成{md_path_obj.name}对应切块内容的备份")
 
 def split_document(state: ImportGraphState) -> ImportGraphState:
-    md_content,file_title,md_path = validates_and_get_data(state)
+    md_content,file_title,md_path_obj = validates_and_get_data(state)
+    title_chunks:list[dict[str,Any]] = document_split_by_title(md_content)
+    chunks:list[dict[str,Any]] = improve_chunk_size(title_chunks)
+    append_chunk_meta_data(chunks,file_title)
+    backup_chunks_json(chunks,md_path_obj)
+    state["chunks"] = chunks
     return state
